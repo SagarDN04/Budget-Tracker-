@@ -1,0 +1,12 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Keep shell scripts using LF line endings (required for ./gradlew on Linux/macOS)
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Keep Windows batch scripts using CRLF line endings
+*.bat text eol=crlf
+
+# Binary files
+*.jar binary
