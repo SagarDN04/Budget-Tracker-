@@ -4,7 +4,7 @@ An offline-first Android expense tracker built with **Kotlin**, **Jetpack Compos
 
 ## Features
 
-- **Budget Overview:** Displays remaining budget against a monthly budget of `₹10,000`, along with a progress indicator and percentage spent.
+- **Budget Overview & Editor:** Displays remaining budget against a configurable monthly budget (default `₹10,000`), with a progress indicator, percentage spent, and a tap-to-edit **Set Monthly Budget** bottom sheet.
 - **Spending Insights:** Shows total spent, total number of recorded expenses, and an estimated daily average.
 - **Recent History:** Lists up to the 10 most recent expenses ordered by timestamp.
 - **Add Expense Sheet:** Modal bottom sheet for entering an amount, choosing a category (`Dining`, `Grocery`, `Transport`, `Shopping`, `Bills`, `Health`, `Others`), and adding an optional note.

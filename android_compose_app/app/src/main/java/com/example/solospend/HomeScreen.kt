@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,11 +36,12 @@ fun HomeScreen(viewModel: SoloSpendViewModel) {
     val scrollState = rememberScrollState()
     val expenses by viewModel.allExpenses.collectAsStateWithLifecycle()
     val totalSpent by viewModel.totalSpent.collectAsStateWithLifecycle()
-    val budget = viewModel.monthlyBudget
-    val remaining = budget - (totalSpent ?: 0.0)
-    val progress = if (budget > 0) ((totalSpent ?: 0.0) / budget).toFloat() else 0f
+    val budget by viewModel.monthlyBudget.collectAsStateWithLifecycle()
+    val remaining = budget - totalSpent
+    val progress = if (budget > 0) (totalSpent / budget).toFloat() else 0f
 
     var showAddSheet by remember { mutableStateOf(false) }
+    var showBudgetSheet by remember { mutableStateOf(false) }
 
     val accentTurquoise = Color(0xFF4AB8C2)
     val primaryLight = Color(0xFF2E8B9A)
@@ -103,9 +105,10 @@ fun HomeScreen(viewModel: SoloSpendViewModel) {
                     BalanceHero(
                         modifier = Modifier.weight(1f),
                         remaining = remaining,
-                        spent = totalSpent ?: 0.0,
+                        spent = totalSpent,
                         budget = budget,
-                        progress = progress
+                        progress = progress,
+                        onEditBudget = { showBudgetSheet = true }
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     DatePill()
@@ -116,7 +119,7 @@ fun HomeScreen(viewModel: SoloSpendViewModel) {
                 SectionTitle(title = "Overview", subtitle = "Track your spending insights")
                 Spacer(modifier = Modifier.height(24.dp))
                 
-                SummaryCards(totalSpent = totalSpent ?: 0.0, expensesCount = expenses.size)
+                SummaryCards(totalSpent = totalSpent, expensesCount = expenses.size)
 
                 Spacer(modifier = Modifier.height(28.dp))
                 SectionTitle(title = "History", subtitle = "Recent expenses")
@@ -153,6 +156,24 @@ fun HomeScreen(viewModel: SoloSpendViewModel) {
                         showAddSheet = false
                     },
                     onClose = { showAddSheet = false }
+                )
+            }
+        }
+
+        if (showBudgetSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showBudgetSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Color(0xFFE2F1F0),
+                shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+            ) {
+                SetBudgetContent(
+                    currentBudget = budget,
+                    onSave = { newBudget ->
+                        viewModel.setMonthlyBudget(newBudget)
+                        showBudgetSheet = false
+                    },
+                    onClose = { showBudgetSheet = false }
                 )
             }
         }
@@ -298,12 +319,85 @@ fun AddExpenseContent(onSave: (Double, String, String) -> Unit, onClose: () -> U
 }
 
 @Composable
+fun SetBudgetContent(
+    currentBudget: Double,
+    onSave: (Double) -> Unit,
+    onClose: () -> Unit
+) {
+    val initialText = if (currentBudget % 1.0 == 0.0) {
+        currentBudget.toInt().toString()
+    } else {
+        currentBudget.toString()
+    }
+    var budgetInput by remember(currentBudget) { mutableStateOf(initialText) }
+    val parsedBudget = budgetInput.trim().toDoubleOrNull()
+    val isValid = parsedBudget != null && parsedBudget > 0.0
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+            .padding(bottom = 32.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Set Monthly Budget",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.Black
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black)
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+        TextField(
+            value = budgetInput,
+            onValueChange = { budgetInput = it },
+            placeholder = { Text("₹ 10000", color = Color.Gray) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            colors = TextFieldDefaults.colors(
+                unfocusedContainerColor = Color(0xFFF7FBFB),
+                focusedContainerColor = Color(0xFFF7FBFB),
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent
+            ),
+            shape = RoundedCornerShape(24.dp)
+        )
+        if (budgetInput.isNotEmpty() && !isValid) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Enter a valid budget greater than 0",
+                color = Color(0xFFB00020),
+                fontSize = 12.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = { parsedBudget?.let(onSave) },
+            enabled = isValid,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D7C80))
+        ) {
+            Text("Save Budget", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
 fun BalanceHero(
     modifier: Modifier = Modifier,
     remaining: Double,
     spent: Double,
     budget: Double,
-    progress: Float
+    progress: Float,
+    onEditBudget: () -> Unit
 ) {
     val accentTurquoise = Color(0xFF4AB8C2)
     val primaryLight = Color(0xFF2E8B9A)
@@ -317,16 +411,29 @@ fun BalanceHero(
                     colors = listOf(accentTurquoise, primaryLight, accentSage)
                 )
             )
+            .clickable(onClick = onEditBudget)
             .padding(24.dp)
     ) {
         Column {
-            Text(
-                "REMAINING BUDGET",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.2.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "REMAINING BUDGET",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit Budget",
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 "₹${remaining.toInt()}",
